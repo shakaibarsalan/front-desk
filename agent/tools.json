@@ -1,0 +1,166 @@
+{
+  "begin_message": "Thanks for calling {{company}}. This is Robin, the virtual assistant. What can I help you with?",
+  "general_tools": [
+    {
+      "type": "custom",
+      "name": "who_is_on_call",
+      "description": "Find out which plumber is on call and text them what is coming. Use it in an emergency.",
+      "url": "https://YOUR-N8N/webhook/front-desk/who-is-on-call",
+      "method": "POST",
+      "headers": {
+        "x-front-desk-key": "YOUR-KEY"
+      },
+      "timeout_ms": 12000,
+      "speak_during_execution": true,
+      "speak_after_execution": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The caller's full name. Leave it out if the caller did not give it"
+          },
+          "address": {
+            "type": "string",
+            "description": "Street address and city of the job. Leave it out if the caller did not give it"
+          },
+          "problem": {
+            "type": "string",
+            "description": "What is wrong, in under 10 words, the way a plumber would note it"
+          }
+        },
+        "required": [
+          "problem"
+        ]
+      },
+      "execution_message_type": "prompt",
+      "execution_message_description": "Tell the caller, in the caller's language: Stay on the line, I'm ringing our on-call plumber now."
+    },
+    {
+      "type": "transfer_call",
+      "name": "transfer_call",
+      "description": "Ring the on-call plumber and put the caller through. Use it right after who_is_on_call.",
+      "transfer_destination": {
+        "type": "inferred",
+        "prompt": "The phone number that who_is_on_call returned"
+      },
+      "transfer_option": {
+        "type": "warm_transfer",
+        "agent_detection_timeout_ms": 20000
+      }
+    },
+    {
+      "type": "custom",
+      "name": "urgent_callback",
+      "description": "Save an urgent call back and text the plumber and the owner. Use it when nobody picked up the transfer.",
+      "url": "https://YOUR-N8N/webhook/front-desk/urgent-callback",
+      "method": "POST",
+      "headers": {
+        "x-front-desk-key": "YOUR-KEY"
+      },
+      "timeout_ms": 12000,
+      "speak_during_execution": false,
+      "speak_after_execution": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The caller's full name. Leave it out if the caller did not give it"
+          },
+          "address": {
+            "type": "string",
+            "description": "Street address and city of the job. Leave it out if the caller did not give it"
+          },
+          "problem": {
+            "type": "string",
+            "description": "What is wrong, in under 10 words, the way a plumber would note it"
+          },
+          "phone": {
+            "type": "string",
+            "description": "Only if the caller wants to be reached on another number"
+          }
+        },
+        "required": [
+          "problem"
+        ]
+      }
+    },
+    {
+      "type": "custom",
+      "name": "find_openings",
+      "description": "Get the next free times for a visit.",
+      "url": "https://YOUR-N8N/webhook/front-desk/find-openings",
+      "method": "POST",
+      "headers": {
+        "x-front-desk-key": "YOUR-KEY"
+      },
+      "timeout_ms": 12000,
+      "speak_during_execution": false,
+      "speak_after_execution": true,
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "type": "custom",
+      "name": "book_visit",
+      "description": "Book a visit at a time that find_openings returned and the caller said yes to.",
+      "url": "https://YOUR-N8N/webhook/front-desk/book-visit",
+      "method": "POST",
+      "headers": {
+        "x-front-desk-key": "YOUR-KEY"
+      },
+      "timeout_ms": 12000,
+      "speak_during_execution": false,
+      "speak_after_execution": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The caller's full name"
+          },
+          "address": {
+            "type": "string",
+            "description": "Street address and city of the job"
+          },
+          "problem": {
+            "type": "string",
+            "description": "What is wrong, in under 10 words, the way a plumber would note it"
+          },
+          "phone": {
+            "type": "string",
+            "description": "Only if the caller wants to be reached on another number"
+          },
+          "opening_id": {
+            "type": "string",
+            "description": "opening_id from find_openings"
+          },
+          "urgency": {
+            "type": "string",
+            "description": "How fast it needs someone",
+            "enum": [
+              "urgent",
+              "normal"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "problem",
+          "opening_id",
+          "urgency"
+        ]
+      }
+    },
+    {
+      "type": "end_call",
+      "name": "end_call",
+      "description": "Hang up. Use it after saying goodbye."
+    }
+  ]
+}
