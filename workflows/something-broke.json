@@ -1,0 +1,85 @@
+{
+  "id": "frontDeskAlert01",
+  "name": "Front desk: something broke",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "8cafb54c-0cf2-5766-9907-47f1c69549e4",
+      "name": "A workflow failed",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.TWILIO_API }}/2010-04-01/Accounts/{{ $env.TWILIO_ACCOUNT_SID }}/Messages.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "To",
+              "value": "={{ $env.SUPPORT_PHONE }}"
+            },
+            {
+              "name": "From",
+              "value": "={{ $env.TWILIO_FROM }}"
+            },
+            {
+              "name": "Body",
+              "value": "=Front desk alert: \"{{ $json.workflow.name }}\" failed at \"{{ $json.execution.lastNodeExecuted }}\". {{ $json.execution.error.message }} Run {{ $json.execution.id }}."
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "64719e19-1095-5d79-b9b7-9a96e4b55443",
+      "name": "Text whoever fixes it",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "twilioAccount001",
+          "name": "Twilio"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 500
+    }
+  ],
+  "connections": {
+    "A workflow failed": {
+      "main": [
+        [
+          {
+            "node": "Text whoever fixes it",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

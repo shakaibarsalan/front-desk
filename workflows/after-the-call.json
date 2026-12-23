@@ -1,0 +1,240 @@
+{
+  "id": "frontDeskAfter01",
+  "name": "Front desk: after the call",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "front-desk/after-the-call",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "207a75b6-0dc3-5441-841a-e1c6638c9118",
+      "name": "The call is over",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "1767568c-0607-597d-9492-df5081fd3dea",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "frontDeskKey0001",
+          "name": "Front desk key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bfb84014-abfe-5cb3-8e29-52a490c91463",
+              "leftValue": "={{ $json.body.event === \"call_analyzed\" }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a89d6b3a-9a8e-5a70-b110-dbebd89d907f",
+      "name": "Is the summary ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const { call } = $json.body;\nconst about = call.call_analysis?.custom_analysis_data ?? {};\nreturn [{ json: {\n  call_id: call.call_id,\n  started: DateTime.fromMillis(call.start_timestamp).setZone($env.GENERIC_TIMEZONE).toFormat('yyyy-LL-dd h:mm a'),\n  seconds: Math.round((call.end_timestamp - call.start_timestamp) / 1000),\n  from: call.from_number,\n  name: about.name ?? '', address: about.address ?? '', problem: about.problem ?? '',\n  urgency: about.urgency ?? '', outcome: about.outcome ?? '',\n  summary: call.call_analysis?.call_summary ?? 'No summary.',\n} }];"
+      },
+      "id": "254d3fd5-707b-58d5-8911-b63e0de99fa8",
+      "name": "Write one line about it",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.TWILIO_API }}/2010-04-01/Accounts/{{ $env.TWILIO_ACCOUNT_SID }}/Messages.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "To",
+              "value": "={{ $env.OWNER_PHONE }}"
+            },
+            {
+              "name": "From",
+              "value": "={{ $env.TWILIO_FROM }}"
+            },
+            {
+              "name": "Body",
+              "value": "={{ $env.COMPANY }}, {{ $json.started }}, {{ $json.seconds }} s: {{ $json.summary }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "3b979dba-1fca-5814-924f-92408a14233d",
+      "name": "Text the owner the summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        -180
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "twilioAccount001",
+          "name": "Twilio"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 500
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LOG_URL }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "1da6f592-7415-5867-bed8-7519da27e9ba",
+      "name": "Add a line to the call log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 500,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "scheduleKey00001",
+          "name": "Schedule"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.AGENCY_HOOK }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "3e2d5800-ac8d-5f21-8f2f-00a6fac4c0d0",
+      "name": "Send it to the agency",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        180
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 500,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "scheduleKey00001",
+          "name": "Schedule"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "The call is over": {
+      "main": [
+        [
+          {
+            "node": "Is the summary ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is the summary ready?": {
+      "main": [
+        [
+          {
+            "node": "Write one line about it",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write one line about it": {
+      "main": [
+        [
+          {
+            "node": "Text the owner the summary",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Add a line to the call log",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send it to the agency",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York",
+    "errorWorkflow": "frontDeskAlert01"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

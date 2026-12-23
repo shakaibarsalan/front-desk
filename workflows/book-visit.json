@@ -1,0 +1,499 @@
+{
+  "id": "frontDeskBook001",
+  "name": "Front desk: book a visit",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "front-desk/book-visit",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "6f8d2c7f-6045-54d0-be30-9ea2d19bfc8f",
+      "name": "The agent books a visit",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "9d9be8f0-e7b0-5d31-96be-bbc526be02bf",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "frontDeskKey0001",
+          "name": "Front desk key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f7b1d559-2bf3-5be7-97f3-3b9790a5ce7d",
+              "leftValue": "={{ !/^(caller|customer|unknown|none|n\\/?a|)$/i.test(($json.body.args.name || \"\").trim()) && /\\w+ \\w+/.test($json.body.args.address || \"\") }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0bf1e114-5270-5354-b050-dad6f074f82a",
+      "name": "Name and address given?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ booked: false, reason: \"Not booked yet. Ask for the full name and the address, then try again.\" }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "6cf53bca-8264-5fb1-b5d4-b3b777015744",
+      "name": "Ask for the name first",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SCHEDULE_URL }}/customers",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.body.args.name, address: $json.body.args.address, phone: $json.body.args.phone || $json.body.call.from_number }) }}",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "d3447221-5b23-5e6c-8d91-e8fd92ed4638",
+      "name": "Find or add the customer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 300,
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "scheduleKey00001",
+          "name": "Schedule"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $env.SCHEDULE_URL }}/visits/{{ $('The agent books a visit').first().json.body.call.call_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ customer_id: $json.id, opening_id: $('The agent books a visit').first().json.body.args.opening_id, problem: $('The agent books a visit').first().json.body.args.problem, urgency: $('The agent books a visit').first().json.body.args.urgency }) }}",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "7600a2c9-2e78-56b4-b4e4-6e07bf083768",
+      "name": "Book the visit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "scheduleKey00001",
+          "name": "Schedule"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const tz = $env.GENERIC_TIMEZONE;\nconst from = DateTime.fromISO($json.start).setZone(tz);\nconst to = DateTime.fromISO($json.end).setZone(tz);\nconst customer = $('Find or add the customer').first().json;\nreturn [{ json: {\n  ...$json,\n  when: `${from.toFormat('ccc LLL d')}, ${from.toFormat(from.hour < 12 && to.hour >= 12 ? 'h a' : 'h')} to ${to.toFormat('h a')}`,\n  name: customer.name, phone: customer.phone, address: customer.address,\n} }];"
+      },
+      "id": "9d063a50-565b-5964-9f01-679e82ba1d0c",
+      "name": "Put the visit into words",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ booked: true, visit: $json.id, when: $json.when }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "8c1f29ec-791b-553c-9032-d5ae02f80482",
+      "name": "Tell the agent it is booked",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "87fcbbe4-2971-5caa-8bf5-292d7d16fe61",
+              "leftValue": "={{ !$json.repeated }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "23ddf755-8063-5070-9746-0d7a6786f5f7",
+      "name": "Is it a new visit?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.TWILIO_API }}/2010-04-01/Accounts/{{ $env.TWILIO_ACCOUNT_SID }}/Messages.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "To",
+              "value": "={{ $json.phone }}"
+            },
+            {
+              "name": "From",
+              "value": "={{ $env.TWILIO_FROM }}"
+            },
+            {
+              "name": "Body",
+              "value": "={{ $env.COMPANY }}: you are booked for {{ $json.when }} at {{ $json.address }}. Visit {{ $json.id }}. Reply here if anything changes."
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "19e4ef3d-2850-5ace-8e6f-132e665396ef",
+      "name": "Text the customer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        -90.0
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "twilioAccount001",
+          "name": "Twilio"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 500
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.TWILIO_API }}/2010-04-01/Accounts/{{ $env.TWILIO_ACCOUNT_SID }}/Messages.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "To",
+              "value": "={{ $env.OWNER_PHONE }}"
+            },
+            {
+              "name": "From",
+              "value": "={{ $env.TWILIO_FROM }}"
+            },
+            {
+              "name": "Body",
+              "value": "={{ $json.urgency === \"urgent\" ? \"URGENT, \" : \"\" }}{{ $json.when }}: {{ $json.name }}, {{ $json.address }}. {{ $json.problem }}. {{ $json.phone }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "a59f1559-8144-579c-af0a-333eb10a3db7",
+      "name": "Text the owner",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        90.0
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "twilioAccount001",
+          "name": "Twilio"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 500
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ booked: false, reason: $json.error.status === 409 ? \"That time was just taken. Offer another opening.\" : \"The schedule is not answering, so do not offer or confirm a time. Use urgent_callback, and say the office will ring back to fix the time.\" }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "7667b6ca-8721-591f-962b-951b276dc61a",
+      "name": "Say why not",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "722e0cfa-33ec-5c2a-937d-eaf86e125ca0",
+              "leftValue": "={{ $json.error.status !== 409 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "47a66931-e2e7-5158-8185-eb931771e46f",
+      "name": "Is the schedule down?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=The schedule is not answering ({{ $json.error.message.slice(0, 60) }})."
+      },
+      "id": "477f1497-f503-5251-90b6-38d974988da6",
+      "name": "Raise the alarm",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        180
+      ]
+    }
+  ],
+  "connections": {
+    "The agent books a visit": {
+      "main": [
+        [
+          {
+            "node": "Name and address given?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Name and address given?": {
+      "main": [
+        [
+          {
+            "node": "Find or add the customer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask for the name first",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find or add the customer": {
+      "main": [
+        [
+          {
+            "node": "Book the visit",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Say why not",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Book the visit": {
+      "main": [
+        [
+          {
+            "node": "Put the visit into words",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Say why not",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Say why not": {
+      "main": [
+        [
+          {
+            "node": "Is the schedule down?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is the schedule down?": {
+      "main": [
+        [
+          {
+            "node": "Raise the alarm",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Put the visit into words": {
+      "main": [
+        [
+          {
+            "node": "Tell the agent it is booked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell the agent it is booked": {
+      "main": [
+        [
+          {
+            "node": "Is it a new visit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it a new visit?": {
+      "main": [
+        [
+          {
+            "node": "Text the customer",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Text the owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York",
+    "errorWorkflow": "frontDeskAlert01"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

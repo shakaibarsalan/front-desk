@@ -1,0 +1,41 @@
+x-n8n: &n8n
+  image: n8nio/n8n:3.7.4
+  environment:
+    WEBHOOK_URL: http://localhost:5679/
+    N8N_SECURE_COOKIE: "false"
+    N8N_DIAGNOSTICS_ENABLED: "false"
+    N8N_PERSONALIZATION_ENABLED: "false"
+    # The workflows read the settings below, so n8n has to let them.
+    N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+    GENERIC_TIMEZONE: America/New_York
+    COMPANY: Peachtree Plumbing
+    ON_CALL_PHONE: "+14045550141"
+    ON_CALL_WEEKEND_PHONE: "+14045550142"
+    OWNER_PHONE: "+14045550160"
+    SUPPORT_PHONE: "+14045550190"
+    TWILIO_FROM: "+14045550100"
+    TWILIO_ACCOUNT_SID: ACdemo
+    # In the demo everything outside n8n is demo/world.ts.
+    TWILIO_API: http://host.docker.internal:4600
+    SCHEDULE_URL: http://host.docker.internal:4600/schedule
+    LOG_URL: http://host.docker.internal:4600/sheet
+    AGENCY_HOOK: http://host.docker.internal:4600/agency
+  volumes: ["data:/home/node/.n8n", "./workflows:/workflows:ro", "./demo:/demo:ro"]
+
+services:
+  # Runs once: puts the credentials and the workflows in and switches them on.
+  load:
+    <<: *n8n
+    entrypoint: ["/bin/sh", "/demo/load.sh"]
+  n8n:
+    <<: *n8n
+    depends_on: { load: { condition: service_completed_successfully } }
+    ports: ["127.0.0.1:5679:5678"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz/readiness || exit 1"]
+      interval: 2s
+      retries: 60
+
+volumes:
+  data:

@@ -1,0 +1,151 @@
+{
+  "id": "frontDeskOnCal01",
+  "name": "Front desk: who is on call",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "front-desk/who-is-on-call",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "359be101-9f53-5efb-872a-3f35011155aa",
+      "name": "The agent has an emergency",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "3ae61c71-2cbd-5aa7-911b-9a13ca7f574f",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "frontDeskKey0001",
+          "name": "Front desk key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// The rota. When the owner wants to edit it, read it from a Google Sheet here.\nconst rota = {\n  weekdays: { name: 'Luis', phone: $env.ON_CALL_PHONE },\n  weekend: { name: 'Carmen', phone: $env.ON_CALL_WEEKEND_PHONE },\n};\nconst day = DateTime.now().setZone($env.GENERIC_TIMEZONE).weekday;\nreturn [{ json: rota[day > 5 ? 'weekend' : 'weekdays'] }];"
+      },
+      "id": "6be21521-7183-5cc5-bc50-8eb75c074b24",
+      "name": "Look at the rota",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "b869376b-7641-5b56-8888-21ed1261c38e",
+      "name": "Give the agent the number",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.TWILIO_API }}/2010-04-01/Accounts/{{ $env.TWILIO_ACCOUNT_SID }}/Messages.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "To",
+              "value": "={{ $json.phone }}"
+            },
+            {
+              "name": "From",
+              "value": "={{ $env.TWILIO_FROM }}"
+            },
+            {
+              "name": "Body",
+              "value": "={{ $env.COMPANY }}: emergency call coming to you now. {{ $('The agent has an emergency').first().json.body.args.problem }}. {{ [$('The agent has an emergency').first().json.body.args.name, $('The agent has an emergency').first().json.body.args.address, $('The agent has an emergency').first().json.body.call.from_number].filter(Boolean).join(\", \") }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "b1ac07a6-ca49-59ba-8f1e-68bc92f4ee18",
+      "name": "Tell them what is coming",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "twilioAccount001",
+          "name": "Twilio"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 500
+    }
+  ],
+  "connections": {
+    "The agent has an emergency": {
+      "main": [
+        [
+          {
+            "node": "Look at the rota",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Look at the rota": {
+      "main": [
+        [
+          {
+            "node": "Give the agent the number",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Give the agent the number": {
+      "main": [
+        [
+          {
+            "node": "Tell them what is coming",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York",
+    "errorWorkflow": "frontDeskAlert01"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

@@ -1,0 +1,186 @@
+{
+  "id": "frontDeskMissed1",
+  "name": "Front desk: missed call",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "front-desk/missed-call",
+        "authentication": "basicAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "64e60cf3-a34a-528b-aa84-836fd946417b",
+      "name": "Twilio says a call ended",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "49eb523d-83e3-590a-b8d1-720b4726806c",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "twilioHooks00001",
+          "name": "Twilio webhooks"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3d1c454e-4f51-566b-8019-168f9d47ce0b",
+              "leftValue": "={{ [\"no-answer\", \"busy\", \"failed\"].includes($json.body.CallStatus) && /^\\+\\d{8,}$/.test($json.body.From) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "325754d7-d28e-5271-908c-56afd5be41da",
+      "name": "Did nobody answer?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.TWILIO_API }}/2010-04-01/Accounts/{{ $env.TWILIO_ACCOUNT_SID }}/Messages.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "To",
+              "value": "={{ $json.body.From }}"
+            },
+            {
+              "name": "From",
+              "value": "={{ $env.TWILIO_FROM }}"
+            },
+            {
+              "name": "Body",
+              "value": "={{ $env.COMPANY }}: sorry we missed your call. What do you need help with? Reply here, or call again and our assistant will book you in. Reply STOP to opt out."
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "a1e790d0-9eeb-51da-a1d2-cc55965dc4cd",
+      "name": "Text the caller back",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "twilioAccount001",
+          "name": "Twilio"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 500
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LOG_URL }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ call_id: $('Twilio says a call ended').first().json.body.CallSid, from: $('Twilio says a call ended').first().json.body.From, outcome: 'missed, texted back' }) }}",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "ec7da15a-6f81-5a40-82d6-f7bb225a6629",
+      "name": "Add a line to the call log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 500,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "scheduleKey00001",
+          "name": "Schedule"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Twilio says a call ended": {
+      "main": [
+        [
+          {
+            "node": "Did nobody answer?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Did nobody answer?": {
+      "main": [
+        [
+          {
+            "node": "Text the caller back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text the caller back": {
+      "main": [
+        [
+          {
+            "node": "Add a line to the call log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York",
+    "errorWorkflow": "frontDeskAlert01"
+  },
+  "active": false,
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
