@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Front desk: a phone receptionist for home-service companies</title>
+<meta name="description" content="A recorded test call: the agent answers after hours, wakes the on-call plumber, books the visit and texts everyone, all through n8n.">
+<meta property="og:title" content="Front desk: a phone receptionist for home-service companies">
+<meta property="og:description" content="It answers after hours, wakes the on-call plumber, books the visit and texts everyone, all through n8n.">
+<meta property="og:image" content="https://shakaibarsalan.github.io/front-desk/still.jpg">
+<style>
+  :root { --night: #101a2b; --dim: #9fb0c8; --lamp: #ffb547; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--night); color: #eef3fb; font: 18px/1.55 "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: clamp(20px, 5vw, 56px) clamp(16px, 4vw, 32px) 72px; }
+  h1 { font-size: clamp(28px, 4.6vw, 46px); line-height: 1.15; font-weight: 600; letter-spacing: -.5px; max-width: 22ch; }
+  .lead { margin: 14px 0 26px; color: var(--dim); max-width: 62ch; }
+  video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 14px; background: #000; }
+  .note { margin-top: 12px; font-size: 15px; color: var(--dim); }
+  h2 { font-size: 24px; font-weight: 600; margin: 48px 0 12px; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px 48px; }
+  ul { padding-left: 1.1em; } li { margin: 8px 0; }
+  a { color: var(--lamp); text-underline-offset: 3px; }
+  footer { margin-top: 48px; color: var(--dim); }
+</style>
+</head>
+<body>
+<main>
+  <h1>A phone receptionist for home-service companies</h1>
+  <p class="lead">It answers when the office is closed, wakes the on-call plumber, books the visit and texts everyone who needs to know.</p>
+  <video controls playsinline preload="metadata" poster="still.jpg" src="front-desk.mp4"></video>
+  <p class="note">A recorded test call, 1 minute 30. Computer voices play the agent and the caller, and Peachtree Plumbing is made up.</p>
+
+  <div class="cols">
+    <section>
+      <h2>What n8n does here</h2>
+      <ul>
+        <li>Finds who is on call and texts them what is coming</li>
+        <li>Saves an urgent call back when nobody picks up</li>
+        <li>Offers the next free times, or times on the day the caller wants, and books one</li>
+        <li>Texts the caller, the plumber and the owner</li>
+        <li>Sends a summary to the owner, a call log and a webhook</li>
+        <li>Texts back a caller nobody answered</li>
+      </ul>
+    </section>
+    <section>
+      <h2>What it won't do</h2>
+      <ul>
+        <li>Give a price, even when the caller asks twice</li>
+        <li>Book the same time for two people</li>
+        <li>Book without a name and an address</li>
+        <li>Promise a time while the schedule is down</li>
+        <li>Fail quietly: if a workflow breaks, someone gets a text</li>
+      </ul>
+    </section>
+  </div>
+
+  <h2>What stands in for the real thing</h2>
+  <p>The seven n8n workflows are real, and they get requests in the format that Retell and Twilio send. The schedule and the phone network are small stand-ins. A company's own booking system takes the schedule's place.</p>
+
+  <footer>Made by <a href="https://shakaib.dev">Shakaib Arsalan</a>. The workflows, the prompt and the tests are <a href="https://github.com/shakaibarsalan/front-desk">on GitHub</a>.</footer>
+</main>
+</body>
+</html>
