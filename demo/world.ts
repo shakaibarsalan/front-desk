@@ -18,13 +18,14 @@ export function createWorld() {
   let failNextText = 0;
   let down = "";
 
-  /** Two-hour visits at 8, 10, 1 and 3 on weekdays, New York time, starting tomorrow. */
-  function openings(count: number) {
+  /** Two-hour visits at 8, 10, 1 and 3 on weekdays, New York time, starting tomorrow or on the day asked for. */
+  function openings(count: number, from = "") {
     const found: { id: string; start: string; end: string }[] = [];
     for (let i = 1; i < 15 && found.length < count; i++) {
       const date = new Date(Date.now() + i * 24 * HOUR);
       const weekday = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(date);
-      if (weekday === "Sat" || weekday === "Sun") continue;
+      const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(date);
+      if (weekday === "Sat" || weekday === "Sun" || day < from) continue;
       for (const hour of [8, 10, 13, 15]) {
         const start = atNewYork(date, hour);
         const id = `op_${start.toISOString().slice(0, 13).replace(/\D/g, "")}`;
@@ -39,7 +40,7 @@ export function createWorld() {
   async function handle(method: string, path: string, query: URLSearchParams, body: any): Promise<[number, unknown]> {
     const route = `${method} ${path}`;
     if (down && path.startsWith(down)) return [503, { error: "Service unavailable" }];
-    if (route === "GET /schedule/openings") return [200, { openings: openings(Number(query.get("count") ?? 3)) }];
+    if (route === "GET /schedule/openings") return [200, { openings: openings(Number(query.get("count") ?? 3), query.get("from") ?? "") }];
     if (route === "POST /schedule/customers") {
       const known = customers.find((c) => c.phone === body.phone);
       if (known) return [200, { ...known, existing: true }];

@@ -100,7 +100,12 @@
       "speak_after_execution": true,
       "parameters": {
         "type": "object",
-        "properties": {},
+        "properties": {
+          "from_day": {
+            "type": "string",
+            "description": "Only if the caller wants another day: the first day to look at, as YYYY-MM-DD"
+          }
+        },
         "required": []
       }
     },

@@ -13,7 +13,12 @@ export const greeting = begin_message.replace("{{company}}", COMPANY);
 
 export function promptFor(from: string, now: Date): string {
   const time = now.toLocaleString("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
-  return read("../agent/prompt.md").replace("{{company}}", COMPANY).replace("{{now}}", time).replace("{{caller_number}}", from);
+  const calendar = Array.from({ length: 14 }, (_, i) => new Date(now.getTime() + i * 86_400_000).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "long", year: "numeric", month: "long", day: "numeric" }) + (i ? "" : " (Today)")).join("\n");
+  return read("../agent/prompt.md")
+    .replace("{{company}}", COMPANY)
+    .replace("{{current_time_America/New_York}}", time)
+    .replace("{{current_calendar_America/New_York}}", calendar)
+    .replace("{{user_number}}", from);
 }
 
 /** The same tools, described the way chat models want them. */

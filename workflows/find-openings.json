@@ -38,6 +38,10 @@
             {
               "name": "count",
               "value": "3"
+            },
+            {
+              "name": "from",
+              "value": "={{ ($json.body.args.from_day || \"\").match(/^\\d{4}-\\d\\d-\\d\\d$/)?.[0] ?? \"\" }}"
             }
           ]
         },

@@ -32,6 +32,18 @@ test("openings come back in words the agent can read out", async () => {
   for (const { say } of result.openings) assert.match(say, /^(tomorrow, )?\w+day, \w+ \d+, between (\d+ and \d+ [AP]M|10 AM and 12 PM)$/);
 });
 
+test("a caller who asks for another day hears times from that day on", async () => {
+  const newYork = (days: number, format: Intl.DateTimeFormatOptions, locale = "en-US") => new Intl.DateTimeFormat(locale, { timeZone: "America/New_York", ...format }).format(Date.now() + days * 86_400_000);
+  let days = 5;
+  while (newYork(days, { weekday: "short" }).startsWith("S")) days++;
+  const later = (await useTool("find_openings", { from_day: newYork(days, {}, "en-CA") }, call())).result;
+  assert.ok(later.openings[0].say.startsWith(newYork(days, { weekday: "long", month: "long", day: "numeric" })), later.openings[0].say);
+
+  // Something that is not a date is ignored, and the next free times come back.
+  const vague = (await useTool("find_openings", { from_day: "Thursday" }, call())).result;
+  assert.deepEqual(vague, (await useTool("find_openings", {}, call())).result);
+});
+
 test("a booking lands in the schedule, and the customer and the owner get a text", async () => {
   const opening = await firstOpening();
   const { result } = await useTool("book_visit", { ...marcus, opening_id: opening.opening_id, urgency: "urgent" }, call());
